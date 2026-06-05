@@ -4,36 +4,94 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>SoundWave - Neon Player</title>
+    <title>SoundWave - Premium Music Player</title>
     <link rel="stylesheet" href="style.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
 </head>
 
 <body>
     <div class="app-container">
-        <!-- Sidebar -->
+        <!-- Expanded Sidebar -->
         <aside class="sidebar">
             <div class="logo">
                 <i class="fas fa-wave-square"></i>
                 <span>SOUNDWAVE</span>
             </div>
+
             <nav class="nav-menu">
-                <a href="#" class="nav-item active">
-                    <i class="fas fa-home"></i>
-                    <span>Home</span>
-                </a>
-                <a href="#" class="nav-item">
-                    <i class="fas fa-folder"></i>
-                    <span>Collection</span>
-                </a>
+                <div class="nav-section">
+                    <a href="#" class="nav-item active">
+                        <i class="fas fa-home"></i>
+                        <span>Home</span>
+                    </a>
+                    <a href="#" class="nav-item">
+                        <i class="fas fa-compass"></i>
+                        <span>Explore</span>
+                    </a>
+                    <a href="#" class="nav-item">
+                        <i class="fas fa-fire"></i>
+                        <span>Top Mixes</span>
+                    </a>
+                </div>
+
+                <div class="nav-section">
+                    <p class="nav-section-title">Your Library</p>
+                    <a href="#" class="nav-item">
+                        <i class="fas fa-folder"></i>
+                        <span>Collection</span>
+                    </a>
+                    <a href="#" class="nav-item">
+                        <i class="fas fa-heart"></i>
+                        <span>Liked Songs</span>
+                    </a>
+                    <a href="#" class="nav-item">
+                        <i class="fas fa-clock-rotate-left"></i>
+                        <span>Recently Played</span>
+                    </a>
+                </div>
+
+                <div class="nav-section">
+                    <p class="nav-section-title">Activity</p>
+                    <a href="#" class="nav-item">
+                        <i class="fas fa-chart-line"></i>
+                        <span>Activity</span>
+                    </a>
+                    <a href="#" class="nav-item">
+                        <i class="fas fa-users"></i>
+                        <span>Friends</span>
+                    </a>
+                </div>
             </nav>
+
+            <div class="sidebar-footer">
+                <div class="platforms">
+                    <a href="#" class="platform-icon" title="Spotify">
+                        <i class="fab fa-spotify"></i>
+                    </a>
+                    <a href="#" class="platform-icon" title="SoundCloud">
+                        <i class="fab fa-soundcloud"></i>
+                    </a>
+                    <a href="#" class="platform-icon" title="YouTube Music">
+                        <i class="fab fa-youtube"></i>
+                    </a>
+                </div>
+                <a href="#" class="nav-item">
+                    <i class="fas fa-gear"></i>
+                    <span>Settings</span>
+                </a>
+            </div>
         </aside>
 
         <!-- Main Content -->
         <main class="main-content">
             <!-- Header -->
             <header class="header">
+                <div class="search-bar">
+                    <i class="fas fa-search"></i>
+                    <input type="text" placeholder="Search for songs, artists, albums...">
+                </div>
                 <div class="header-right">
+                    <button class="header-btn"><i class="fas fa-bell"></i></button>
                     <div class="user-profile">
                         <img src="https://i.pravatar.cc/150?img=12" alt="User">
                         <span>Alex R.</span>
@@ -42,40 +100,55 @@
                 </div>
             </header>
 
-            <!-- Now Playing Section -->
-            <section class="now-playing">
-                <div class="now-playing-content">
-                    <div class="album-art-wrapper">
-                        <img id="currentAlbumArt" src="https://via.placeholder.com/300" alt="Album Art"
-                            class="pulse-beat">
-                        <div class="glow-ring"></div>
+            <!-- Enhanced Now Playing Banner -->
+            <section class="now-playing-banner">
+                <div class="banner-background"></div>
+                <div class="banner-content">
+                    <div class="banner-album-art">
+                        <img id="currentAlbumArt" src="https://via.placeholder.com/400" alt="Album Art">
+                        <div class="album-art-glow"></div>
                     </div>
 
-                    <div class="track-info">
-                        <p class="label">Now Playing</p>
-                        <h1 id="currentTitle">Select a song</h1>
+                    <div class="banner-info">
+                        <p class="banner-label">NOW PLAYING</p>
+                        <h1 id="currentTitle" class="banner-title">Select a song to play</h1>
+                        <p id="currentArtist" class="banner-artist">Artist Name</p>
 
-                        <div class="player-controls">
-                            <button class="control-btn" id="prevBtn"><i class="fas fa-step-backward"></i></button>
-                            <button class="control-btn play-btn" id="playBtn"><i class="fas fa-play"></i></button>
-                            <button class="control-btn" id="nextBtn"><i class="fas fa-step-forward"></i></button>
-                            <button class="control-btn" id="volumeBtn"><i class="fas fa-volume-up"></i></button>
-                            <button class="control-btn repeat-btn" id="repeatBtn">
-                                <i class="fas fa-repeat"></i>
+                        <div class="banner-actions">
+                            <button class="btn-primary" id="playBtn">
+                                <i class="fas fa-play"></i>
+                                <span>Play</span>
+                            </button>
+                            <button class="btn-secondary">
+                                <i class="fas fa-heart"></i>
+                            </button>
+                            <button class="btn-secondary">
+                                <i class="fas fa-ellipsis-h"></i>
                             </button>
                         </div>
 
-                        <div class="progress-container">
+                        <div class="player-controls-large">
+                            <button class="control-btn" id="prevBtn"><i class="fas fa-step-backward"></i></button>
+                            <button class="control-btn play-btn-large" id="playBtnLarge"><i
+                                    class="fas fa-play"></i></button>
+                            <button class="control-btn" id="nextBtn"><i class="fas fa-step-forward"></i></button>
+                            <button class="control-btn repeat-btn" id="repeatBtn"><i class="fas fa-repeat"></i></button>
+                            <button class="control-btn" id="shuffleBtn"><i class="fas fa-shuffle"></i></button>
+                        </div>
+
+                        <div class="progress-container-large">
                             <span id="currentTime">0:00</span>
-                            <div class="progress-bar" id="progressBarContainer">
-                                <div class="progress" id="progressBar"></div>
+                            <div class="progress-bar-large" id="progressBarContainer">
+                                <div class="progress-large" id="progressBar"></div>
                             </div>
                             <span id="totalTime">0:00</span>
                         </div>
 
-                        <!-- Equalizer Animation -->
-                        <div class="equalizer" id="equalizer">
-                            <!-- 20 bars generated by JS/CSS -->
+                        <div class="volume-controls">
+                            <i class="fas fa-volume-high"></i>
+                            <div class="volume-slider">
+                                <div class="volume-bar"></div>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -83,26 +156,92 @@
 
             <!-- Add Song Section -->
             <section class="add-song-section">
-                <input type="text" id="youtubeUrl" placeholder="Paste YouTube link here...">
-                <button class="add-btn" onclick="addSong()">
-                    <i class="fas fa-plus"></i> Add Song
-                </button>
-            </section>
-
-            <!-- Playlist Section -->
-            <section class="playlist-section">
-                <h2>My Personal Playlist</h2>
-                <div class="playlist-table">
-                    <div class="table-header">
-                        <div class="col-track">Track</div>
-                        <div class="col-artist">Artist</div>
-                        <div class="col-duration">Duration</div>
-                        <div class="col-actions"></div>
-                    </div>
-                    <div id="playlistBody" class="playlist-body"></div>
+                <div class="input-wrapper">
+                    <i class="fab fa-youtube"></i>
+                    <input type="text" id="youtubeUrl" placeholder="Paste YouTube link here to add to playlist...">
+                    <button class="add-btn" onclick="addSong()">
+                        <i class="fas fa-plus"></i> Add Song
+                    </button>
                 </div>
             </section>
+
+            <!-- Main Grid: Playlist + Lyrics -->
+            <div class="content-grid">
+                <!-- Playlist Section -->
+                <section class="playlist-section">
+                    <div class="section-header">
+                        <h2>My Personal Playlist</h2>
+                        <div class="playlist-actions">
+                            <button class="icon-btn" title="Shuffle All"><i class="fas fa-shuffle"></i></button>
+                            <button class="icon-btn" title="More Options"><i class="fas fa-ellipsis-h"></i></button>
+                        </div>
+                    </div>
+
+                    <div class="playlist-table">
+                        <div class="table-header">
+                            <div class="col-number">#</div>
+                            <div class="col-track">Title</div>
+                            <div class="col-artist">Artist</div>
+                            <div class="col-album">Album</div>
+                            <div class="col-duration"><i class="far fa-clock"></i></div>
+                            <div class="col-actions"></div>
+                        </div>
+                        <div id="playlistBody" class="playlist-body">
+                            <!-- Playlist items -->
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Lyrics Panel -->
+                <section class="lyrics-panel" id="lyricsPanel">
+                    <div class="lyrics-header">
+                        <h3><i class="fas fa-music"></i> Lyrics</h3>
+                        <button class="close-lyrics" onclick="toggleLyrics()">
+                            <i class="fas fa-times"></i>
+                        </button>
+                    </div>
+                    <div class="lyrics-content" id="lyricsContent">
+                        <div class="lyrics-placeholder">
+                            <i class="fas fa-music"></i>
+                            <p>Play a song to see lyrics</p>
+                            <span class="lyrics-note">Lyrics will appear here in real-time</span>
+                        </div>
+                    </div>
+                    <div class="lyrics-controls">
+                        <button class="lyrics-btn active"><i class="fas fa-align-left"></i> Sync</button>
+                        <button class="lyrics-btn"><i class="fas fa-font"></i> Size</button>
+                        <button class="lyrics-btn"><i class="fas fa-language"></i> Translate</button>
+                    </div>
+                </section>
+            </div>
         </main>
+    </div>
+
+    <!-- Track Action Menu (Dropdown) -->
+    <div class="track-menu" id="trackMenu">
+        <div class="menu-item" onclick="addToQueue()">
+            <i class="fas fa-list-ul"></i> Add to Queue
+        </div>
+        <div class="menu-item" onclick="seeAlbum()">
+            <i class="fas fa-compact-disc"></i> See Album
+        </div>
+        <div class="menu-item" onclick="showLyrics()">
+            <i class="fas fa-music"></i> Show Lyrics
+        </div>
+        <div class="menu-item" onclick="goToArtist()">
+            <i class="fas fa-user"></i> Go to Artist
+        </div>
+        <div class="menu-divider"></div>
+        <div class="menu-item" onclick="shareTrack()">
+            <i class="fas fa-share-nodes"></i> Share
+        </div>
+        <div class="menu-item" onclick="addToPlaylist()">
+            <i class="fas fa-plus-circle"></i> Add to Playlist
+        </div>
+        <div class="menu-divider"></div>
+        <div class="menu-item danger" onclick="deleteFromMenu()">
+            <i class="fas fa-trash"></i> Remove from Playlist
+        </div>
     </div>
 
     <!-- Hidden YouTube Player -->

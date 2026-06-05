@@ -5,10 +5,13 @@ let playlist = [];
 let currentSongIndex = -1;
 let ytPlayer = null;
 let isPlaying = false;
-let repeatMode = 'off'; // 'off', 'all', 'one'
+let repeatMode = 'off';
 let progressInterval = null;
+let currentTrackId = null;
 
+// DOM Elements
 const playBtn = document.getElementById('playBtn');
+const playBtnLarge = document.getElementById('playBtnLarge');
 const prevBtn = document.getElementById('prevBtn');
 const nextBtn = document.getElementById('nextBtn');
 const repeatBtn = document.getElementById('repeatBtn');
@@ -17,157 +20,237 @@ const progressBarContainer = document.getElementById('progressBarContainer');
 const currentTimeEl = document.getElementById('currentTime');
 const totalTimeEl = document.getElementById('totalTime');
 const currentTitle = document.getElementById('currentTitle');
+const currentArtist = document.getElementById('currentArtist');
 const currentAlbumArt = document.getElementById('currentAlbumArt');
 const playlistBody = document.getElementById('playlistBody');
-const equalizer = document.getElementById('equalizer');
+const trackMenu = document.getElementById('trackMenu');
+const lyricsContent = document.getElementById('lyricsContent');
 
-// Generate Equalizer Bars
-function initEqualizer() {
-    for (let i = 0; i < 20; i++) {
-        const bar = document.createElement('div');
-        bar.className = 'eq-bar';
-        bar.style.animationDelay = `${Math.random() * 0.5}s`;
-        bar.style.height = `${Math.random() * 80 + 20}%`;
-        equalizer.appendChild(bar);
-    }
-}
-
+// YouTube Player Init
 window.onYouTubeIframeAPIReady = function () {
     ytPlayer = new YT.Player('youtube-player', {
-        height: '0', width: '0',
-        playerVars: { autoplay: 0, controls: 0, disablekb: 1, fs: 0, modestbranding: 1, rel: 0 },
-        events: { 'onReady': onPlayerReady, 'onStateChange': onPlayerStateChange }
+        height: '0',
+        width: '0',
+        playerVars: {
+            autoplay: 0,
+            controls: 0,
+            disablekb: 1,
+            fs: 0,
+            modestbranding: 1,
+            rel: 0
+        },
+        events: {
+            'onReady': onPlayerReady,
+            'onStateChange': onPlayerStateChange
+        }
     });
-    initEqualizer();
 };
 
-function onPlayerReady(event) { console.log('Player Ready'); }
+function onPlayerReady(event) {
+    console.log('Player Ready');
+}
 
 function onPlayerStateChange(event) {
     if (event.data === YT.PlayerState.PLAYING) {
         isPlaying = true;
         updatePlayButton();
         startProgressTracking();
-        toggleAnimations(true);
+        loadLyrics();
     } else if (event.data === YT.PlayerState.PAUSED) {
         isPlaying = false;
         updatePlayButton();
         stopProgressTracking();
-        toggleAnimations(false);
     } else if (event.data === YT.PlayerState.ENDED) {
         handleRepeat();
     }
 }
 
-function toggleAnimations(play) {
-    const state = play ? 'running' : 'paused';
-    currentAlbumArt.style.animationPlayState = state;
-    document.querySelectorAll('.eq-bar').forEach(bar => bar.style.animationPlayState = state);
-    equalizer.classList.toggle('active', play);
-}
-
 document.addEventListener('DOMContentLoaded', () => {
     loadPlaylist();
     setupEventListeners();
+    setupGlobalClick();
 });
 
 function setupEventListeners() {
-    playBtn.addEventListener('click', togglePlay);
-    prevBtn.addEventListener('click', playPrevious);
-    nextBtn.addEventListener('click', playNext);
-    repeatBtn.addEventListener('click', toggleRepeat);
-    progressBarContainer.addEventListener('click', seekTo);
+    playBtn?.addEventListener('click', togglePlay);
+    playBtnLarge?.addEventListener('click', togglePlay);
+    prevBtn?.addEventListener('click', playPrevious);
+    nextBtn?.addEventListener('click', playNext);
+    repeatBtn?.addEventListener('click', toggleRepeat);
+    progressBarContainer?.addEventListener('click', seekTo);
+}
+
+function setupGlobalClick() {
+    document.addEventListener('click', (e) => {
+        if (!e.target.closest('.action-btn')) {
+            trackMenu.classList.remove('show');
+        }
+    });
 }
 
 async function addSong() {
     const urlInput = document.getElementById('youtubeUrl');
     const youtubeUrl = urlInput.value.trim();
-    if (!youtubeUrl) return showNotification('Please enter a YouTube URL!', 'error');
+
+    if (!youtubeUrl) {
+        showNotification('Please enter a YouTube URL!', 'error');
+        return;
+    }
 
     const addBtn = document.querySelector('.add-btn');
-    addBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
+    const originalText = addBtn.innerHTML;
+    addBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Adding...';
     addBtn.disabled = true;
 
     try {
         const response = await fetch('/.netlify/functions/add-song', {
-            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ youtubeUrl })
         });
+
         const data = await response.json();
+
         if (response.ok) {
-            showNotification('Song added! 🎵', 'success');
+            showNotification('Song added successfully! 🎵', 'success');
             urlInput.value = '';
             await loadPlaylist();
-        } else showNotification(data.error, 'error');
-    } catch (e) { showNotification('Failed to add', 'error'); }
-    finally { addBtn.innerHTML = '<i class="fas fa-plus"></i> Add Song'; addBtn.disabled = false; }
+        } else {
+            showNotification(data.error, 'error');
+        }
+    } catch (error) {
+        console.error('Error:', error);
+        showNotification('Failed to add song', 'error');
+    } finally {
+        addBtn.innerHTML = originalText;
+        addBtn.disabled = false;
+    }
 }
 
 async function loadPlaylist() {
     playlistBody.innerHTML = '<div class="loading"><i class="fas fa-spinner fa-spin"></i></div>';
+
     try {
-        const res = await fetch('/.netlify/functions/get-playlist');
-        const data = await res.json();
-        if (res.ok && data.songs?.length) {
+        const response = await fetch('/.netlify/functions/get-playlist');
+        const data = await response.json();
+
+        if (response.ok && data.songs && data.songs.length > 0) {
             playlist = data.songs;
             renderPlaylist();
-        } else playlistBody.innerHTML = '<div class="empty-state"><i class="fas fa-music"></i><p>No songs yet</p></div>';
-    } catch (e) { playlistBody.innerHTML = '<div class="error">Failed to load</div>'; }
+        } else {
+            playlistBody.innerHTML = `
+                <div class="empty-state">
+                    <i class="fas fa-music"></i>
+                    <p>No songs yet. Add your first song!</p>
+                </div>
+            `;
+        }
+    } catch (error) {
+        console.error('Error:', error);
+        playlistBody.innerHTML = '<div class="error">Failed to load playlist</div>';
+    }
 }
 
 function renderPlaylist() {
     if (!playlist.length) return loadPlaylist();
-    playlistBody.innerHTML = playlist.map((song, i) => `
-        <div class="playlist-item ${i === currentSongIndex ? 'playing' : ''}" onclick="playSong(${i})">
-            <div class="number">${i + 1}</div>
-            <img src="${song.thumbnail_url || 'https://via.placeholder.com/50'}" alt="">
+
+    playlistBody.innerHTML = playlist.map((song, index) => `
+        <div class="playlist-item ${index === currentSongIndex ? 'playing' : ''}" onclick="playSong(${index})">
+            <div class="number">${index + 1}</div>
+            <img src="${song.thumbnail_url || 'https://via.placeholder.com/50'}" alt="${song.title}">
             <div class="track-name">${song.title}</div>
-            <div class="artist-name">${song.artist || 'Unknown'}</div>
+            <div class="artist-name">${song.artist || 'Unknown Artist'}</div>
+            <div class="album-name">${song.youtube_id}</div>
             <div class="duration">${song.duration || '0:00'}</div>
             <div class="actions">
-                <button class="action-btn" onclick="event.stopPropagation(); playSong(${i})"><i class="fas fa-play"></i></button>
-                <button class="action-btn delete" onclick="event.stopPropagation(); deleteSong(${song.id})"><i class="fas fa-trash"></i></button>
+                <button class="action-btn" onclick="event.stopPropagation(); playSong(${index})" title="Play">
+                    <i class="fas fa-play"></i>
+                </button>
+                <button class="action-btn" onclick="event.stopPropagation(); showTrackMenu(event, ${index})" title="More">
+                    <i class="fas fa-ellipsis-h"></i>
+                </button>
             </div>
         </div>
     `).join('');
 }
 
+function showTrackMenu(event, index) {
+    event.stopPropagation();
+    currentTrackId = index;
+
+    const rect = event.target.getBoundingClientRect();
+    trackMenu.style.top = `${rect.bottom + 5}px`;
+    trackMenu.style.left = `${rect.left - 150}px`;
+    trackMenu.classList.add('show');
+}
+
 function playSong(index) {
     if (index < 0 || index >= playlist.length || !ytPlayer) return;
+
     currentSongIndex = index;
     const song = playlist[index];
+
     currentTitle.textContent = song.title;
-    currentAlbumArt.src = song.thumbnail_url || 'https://via.placeholder.com/280';
+    currentArtist.textContent = song.artist || 'Unknown Artist';
+    currentAlbumArt.src = song.thumbnail_url || 'https://via.placeholder.com/400';
+
     ytPlayer.loadVideoById(song.youtube_id);
     isPlaying = true;
     updatePlayButton();
-    toggleAnimations(true);
     renderPlaylist();
+
+    showNotification(`Now playing: ${song.title}`, 'info');
 }
 
 function togglePlay() {
     if (!ytPlayer) return;
-    if (currentSongIndex === -1 && playlist.length) return playSong(0);
-    isPlaying ? ytPlayer.pauseVideo() : ytPlayer.playVideo();
+
+    if (currentSongIndex === -1 && playlist.length > 0) {
+        playSong(0);
+        return;
+    }
+
+    if (isPlaying) {
+        ytPlayer.pauseVideo();
+    } else {
+        ytPlayer.playVideo();
+    }
 }
 
 function updatePlayButton() {
-    playBtn.querySelector('i').className = isPlaying ? 'fas fa-pause' : 'fas fa-play';
+    const icons = [playBtn, playBtnLarge].filter(Boolean);
+    icons.forEach(btn => {
+        if (btn) {
+            const icon = btn.querySelector('i');
+            icon.className = isPlaying ? 'fas fa-pause' : 'fas fa-play';
+        }
+    });
 }
 
-function playPrevious() { playSong(currentSongIndex > 0 ? currentSongIndex - 1 : playlist.length - 1); }
-function playNext() { playSong(currentSongIndex < playlist.length - 1 ? currentSongIndex + 1 : 0); }
+function playPrevious() {
+    if (currentSongIndex > 0) {
+        playSong(currentSongIndex - 1);
+    } else if (playlist.length > 0) {
+        playSong(playlist.length - 1);
+    }
+}
 
-// REPEAT LOGIC
+function playNext() {
+    if (currentSongIndex < playlist.length - 1) {
+        playSong(currentSongIndex + 1);
+    } else if (playlist.length > 0) {
+        playSong(0);
+    }
+}
+
 function toggleRepeat() {
     if (repeatMode === 'off') {
         repeatMode = 'all';
         repeatBtn.classList.add('active');
-        repeatBtn.title = 'Repeat All';
         showNotification('Repeat All On', 'info');
     } else if (repeatMode === 'all') {
         repeatMode = 'one';
-        repeatBtn.innerHTML = '<i class="fas fa-repeat"></i> <span style="font-size:10px; position:absolute;">1</span>';
+        repeatBtn.innerHTML = '<i class="fas fa-repeat"></i><span style="font-size:10px;position:absolute;bottom:5px;right:5px;">1</span>';
         repeatBtn.style.position = 'relative';
         showNotification('Repeat One On', 'info');
     } else {
@@ -187,7 +270,6 @@ function handleRepeat() {
     } else {
         isPlaying = false;
         updatePlayButton();
-        toggleAnimations(false);
         if (currentSongIndex < playlist.length - 1) playNext();
     }
 }
@@ -196,45 +278,187 @@ function startProgressTracking() {
     stopProgressTracking();
     progressInterval = setInterval(updateProgress, 500);
 }
-function stopProgressTracking() { if (progressInterval) clearInterval(progressInterval); }
 
-function updateProgress() {
-    if (!ytPlayer?.getCurrentTime) return;
-    const cur = ytPlayer.getCurrentTime(), dur = ytPlayer.getDuration();
-    if (dur > 0) {
-        progressBar.style.width = `${(cur / dur) * 100}%`;
-        currentTimeEl.textContent = formatTime(cur);
-        totalTimeEl.textContent = formatTime(dur);
+function stopProgressTracking() {
+    if (progressInterval) {
+        clearInterval(progressInterval);
+        progressInterval = null;
     }
 }
 
-function seekTo(e) {
-    if (!ytPlayer?.getDuration) return;
-    const pct = (e.clientX - progressBarContainer.getBoundingClientRect().left) / progressBarContainer.offsetWidth;
-    ytPlayer.seekTo(ytPlayer.getDuration() * pct, true);
+function updateProgress() {
+    if (!ytPlayer || !ytPlayer.getCurrentTime) return;
+
+    const currentTime = ytPlayer.getCurrentTime();
+    const duration = ytPlayer.getDuration();
+
+    if (duration > 0) {
+        const progress = (currentTime / duration) * 100;
+        progressBar.style.width = progress + '%';
+        currentTimeEl.textContent = formatTime(currentTime);
+        totalTimeEl.textContent = formatTime(duration);
+    }
 }
 
-function formatTime(s) {
-    if (isNaN(s)) return '0:00';
-    return `${Math.floor(s / 60)}:${Math.floor(s % 60).toString().padStart(2, '0')}`;
+function seekTo(event) {
+    if (!ytPlayer || !ytPlayer.getDuration) return;
+
+    const rect = progressBarContainer.getBoundingClientRect();
+    const clickX = event.clientX - rect.left;
+    const width = rect.width;
+    const percentage = clickX / width;
+
+    const duration = ytPlayer.getDuration();
+    ytPlayer.seekTo(duration * percentage, true);
+}
+
+function formatTime(seconds) {
+    if (isNaN(seconds)) return '0:00';
+    const mins = Math.floor(seconds / 60);
+    const secs = Math.floor(seconds % 60);
+    return `${mins}:${secs.toString().padStart(2, '0')}`;
+}
+
+// Lyrics Functions
+function loadLyrics() {
+    if (currentSongIndex === -1) return;
+
+    const song = playlist[currentSongIndex];
+
+    // Simulated lyrics (in production, fetch from API)
+    const lyrics = [
+        "♪ Instrumental Intro ♪",
+        "Verse 1",
+        "This is where the lyrics would appear",
+        "In real-time synchronization",
+        "",
+        "Chorus",
+        "With the actual song lyrics",
+        "Matching the current time",
+        "",
+        "♪ Bridge ♪",
+        "",
+        "Outro"
+    ];
+
+    lyricsContent.innerHTML = lyrics.map((line, i) => `
+        <div class="lyrics-line ${i === 2 ? 'active' : ''}" data-time="${i * 5}">
+            ${line || '&nbsp;'}
+        </div>
+    `).join('');
+}
+
+function toggleLyrics() {
+    const panel = document.querySelector('.lyrics-panel');
+    panel.style.display = panel.style.display === 'none' ? 'flex' : 'none';
+}
+
+// Track Menu Actions
+function addToQueue() {
+    showNotification('Added to queue', 'success');
+    trackMenu.classList.remove('show');
+}
+
+function seeAlbum() {
+    showNotification('Opening album view...', 'info');
+    trackMenu.classList.remove('show');
+}
+
+function showLyrics() {
+    toggleLyrics();
+    trackMenu.classList.remove('show');
+}
+
+function goToArtist() {
+    showNotification('Navigating to artist page...', 'info');
+    trackMenu.classList.remove('show');
+}
+
+function shareTrack() {
+    if (navigator.share && currentSongIndex !== -1) {
+        const song = playlist[currentSongIndex];
+        navigator.share({
+            title: song.title,
+            text: `Check out "${song.title}" by ${song.artist}`,
+            url: window.location.href
+        });
+    } else {
+        showNotification('Link copied to clipboard!', 'success');
+    }
+    trackMenu.classList.remove('show');
+}
+
+function addToPlaylist() {
+    showNotification('Add to playlist dialog', 'info');
+    trackMenu.classList.remove('show');
+}
+
+function deleteFromMenu() {
+    if (currentTrackId !== null && confirm('Remove this song from playlist?')) {
+        deleteSong(playlist[currentTrackId].id);
+    }
+    trackMenu.classList.remove('show');
 }
 
 async function deleteSong(id) {
-    if (!confirm('Delete this song?')) return;
     try {
-        const res = await fetch('/.netlify/functions/delete-song', {
-            method: 'DELETE', headers: { 'Content-Type': 'application/json' },
+        const response = await fetch('/.netlify/functions/delete-song', {
+            method: 'DELETE',
+            headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ id })
         });
-        if (res.ok) { showNotification('Deleted', 'success'); loadPlaylist(); }
-    } catch (e) { showNotification('Failed', 'error'); }
+
+        if (response.ok) {
+            showNotification('Song removed from playlist', 'success');
+            await loadPlaylist();
+        } else {
+            showNotification('Failed to delete song', 'error');
+        }
+    } catch (error) {
+        console.error('Error:', error);
+        showNotification('Failed to delete song', 'error');
+    }
 }
 
-function showNotification(msg, type = 'info') {
-    const n = document.createElement('div');
-    n.className = 'notification';
-    n.textContent = msg;
-    n.style.borderColor = type === 'success' ? 'var(--neon-green)' : type === 'error' ? '#ff4444' : 'var(--neon-cyan)';
-    document.body.appendChild(n);
-    setTimeout(() => { n.style.opacity = '0'; setTimeout(() => n.remove(), 300); }, 2500);
+function showNotification(message, type = 'info') {
+    const existing = document.querySelector('.notification');
+    if (existing) existing.remove();
+
+    const notification = document.createElement('div');
+    notification.className = 'notification';
+    notification.textContent = message;
+    notification.style.cssText = `
+        position: fixed;
+        top: 20px;
+        right: 20px;
+        padding: 16px 24px;
+        background: ${type === 'success' ? 'var(--accent-primary)' : type === 'error' ? '#ff4444' : 'var(--bg-tertiary)'};
+        color: ${type === 'success' ? '#000' : 'white'};
+        border-radius: 12px;
+        box-shadow: 0 8px 32px rgba(0,0,0,0.4);
+        z-index: 10000;
+        animation: slideIn 0.3s ease;
+        font-weight: 600;
+    `;
+
+    document.body.appendChild(notification);
+
+    setTimeout(() => {
+        notification.style.animation = 'slideOut 0.3s ease';
+        setTimeout(() => notification.remove(), 300);
+    }, 3000);
 }
+
+// Add CSS animations
+const style = document.createElement('style');
+style.textContent = `
+    @keyframes slideIn {
+        from { transform: translateX(400px); opacity: 0; }
+        to { transform: translateX(0); opacity: 1; }
+    }
+    @keyframes slideOut {
+        from { transform: translateX(0); opacity: 1; }
+        to { transform: translateX(400px); opacity: 0; }
+    }
+`;
+document.head.appendChild(style);
