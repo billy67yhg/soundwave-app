@@ -2,7 +2,9 @@ const SUPABASE_URL = 'YOUR_SUPABASE_URL';
 const SUPABASE_KEY = 'YOUR_SUPABASE_KEY';
 
 let playlist = [];
+let allPlaylists = [];
 let currentSongIndex = -1;
+let currentPlaylistId = null;
 let ytPlayer = null;
 let isPlaying = false;
 let repeatMode = 'off';
@@ -24,7 +26,8 @@ const currentArtist = document.getElementById('currentArtist');
 const currentAlbumArt = document.getElementById('currentAlbumArt');
 const playlistBody = document.getElementById('playlistBody');
 const trackMenu = document.getElementById('trackMenu');
-const lyricsContent = document.getElementById('lyricsContent');
+const volumeSlider = document.querySelector('.volume-slider');
+const volumeBar = document.querySelector('.volume-bar');
 
 // YouTube Player Init
 window.onYouTubeIframeAPIReady = function () {
@@ -48,6 +51,8 @@ window.onYouTubeIframeAPIReady = function () {
 
 function onPlayerReady(event) {
     console.log('Player Ready');
+    // Set initial volume
+    ytPlayer.setVolume(70);
 }
 
 function onPlayerStateChange(event) {
@@ -55,7 +60,6 @@ function onPlayerStateChange(event) {
         isPlaying = true;
         updatePlayButton();
         startProgressTracking();
-        loadLyrics();
     } else if (event.data === YT.PlayerState.PAUSED) {
         isPlaying = false;
         updatePlayButton();
@@ -66,8 +70,9 @@ function onPlayerStateChange(event) {
 }
 
 document.addEventListener('DOMContentLoaded', () => {
-    loadPlaylist();
+    loadUserPlaylists();
     setupEventListeners();
+    setupVolumeControl();
     setupGlobalClick();
 });
 
@@ -80,12 +85,160 @@ function setupEventListeners() {
     progressBarContainer?.addEventListener('click', seekTo);
 }
 
+function setupVolumeControl() {
+    if (volumeSlider) {
+        volumeSlider.addEventListener('click', (e) => {
+            if (!ytPlayer) return;
+
+            const rect = volumeSlider.getBoundingClientRect();
+            const clickX = e.clientX - rect.left;
+            const percentage = Math.max(0, Math.min(1, clickX / rect.width));
+            const volume = Math.round(percentage * 100);
+
+            ytPlayer.setVolume(volume);
+            volumeBar.style.width = `${percentage * 100}%`;
+
+            // Save to localStorage
+            localStorage.setItem('soundwave_volume', volume);
+        });
+
+        // Load saved volume
+        const savedVolume = localStorage.getItem('soundwave_volume') || 70;
+        volumeBar.style.width = `${savedVolume}%`;
+        if (ytPlayer) ytPlayer.setVolume(savedVolume);
+    }
+}
+
 function setupGlobalClick() {
     document.addEventListener('click', (e) => {
-        if (!e.target.closest('.action-btn')) {
+        if (!e.target.closest('.action-btn') && !e.target.closest('.playlist-item')) {
             trackMenu.classList.remove('show');
         }
     });
+}
+
+// ========== PLAYLIST MANAGEMENT ==========
+
+async function loadUserPlaylists() {
+    try {
+        const response = await fetch('/.netlify/functions/get-playlists');
+        const data = await response.json();
+
+        if (response.ok && data.playlists) {
+            allPlaylists = data.playlists;
+            renderPlaylistSidebar();
+
+            // Load first playlist by default
+            if (allPlaylists.length > 0) {
+                currentPlaylistId = allPlaylists[0].id;
+                loadPlaylist(currentPlaylistId);
+            }
+        }
+    } catch (error) {
+        console.error('Error loading playlists:', error);
+    }
+}
+
+function renderPlaylistSidebar() {
+    const librarySection = document.querySelector('.nav-section-title');
+    if (!librarySection) return;
+
+    const navSection = librarySection.parentElement;
+
+    // Keep the title, remove old playlist items
+    const existingItems = navSection.querySelectorAll('.nav-item');
+    existingItems.forEach(item => {
+        if (item.querySelector('.playlist-link')) item.remove();
+    });
+
+    // Add playlists
+    allPlaylists.forEach(pl => {
+        const link = document.createElement('a');
+        link.href = '#';
+        link.className = `nav-item playlist-link ${pl.id === currentPlaylistId ? 'active' : ''}`;
+        link.innerHTML = `
+            <i class="fas fa-list-ul"></i>
+            <span>${pl.name}</span>
+        `;
+        link.onclick = (e) => {
+            e.preventDefault();
+            currentPlaylistId = pl.id;
+            renderPlaylistSidebar();
+            loadPlaylist(pl.id);
+        };
+        navSection.appendChild(link);
+    });
+
+    // Add "Create Playlist" button
+    const createBtn = document.createElement('a');
+    createBtn.href = '#';
+    createBtn.className = 'nav-item playlist-link';
+    createBtn.innerHTML = `
+        <i class="fas fa-plus-circle" style="color: var(--accent-primary);"></i>
+        <span style="color: var(--accent-primary);">Create Playlist</span>
+    `;
+    createBtn.onclick = (e) => {
+        e.preventDefault();
+        createNewPlaylist();
+    };
+    navSection.appendChild(createBtn);
+}
+
+async function createNewPlaylist() {
+    const name = prompt('Enter playlist name:');
+    if (!name || !name.trim()) return;
+
+    const description = prompt('Description (optional):') || '';
+
+    try {
+        const response = await fetch('/.netlify/functions/create-playlist', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                name: name.trim(),
+                description: description.trim()
+            })
+        });
+
+        const data = await response.json();
+
+        if (response.ok) {
+            showNotification(`Playlist "${name}" created!`, 'success');
+            await loadUserPlaylists();
+        } else {
+            showNotification(data.error, 'error');
+        }
+    } catch (error) {
+        console.error('Error:', error);
+        showNotification('Failed to create playlist', 'error');
+    }
+}
+
+async function loadPlaylist(playlistId) {
+    if (!playlistId) return;
+
+    playlistBody.innerHTML = '<div class="loading"><i class="fas fa-spinner fa-spin"></i></div>';
+
+    try {
+        const response = await fetch(`/.netlify/functions/get-playlist-songs?playlist_id=${playlistId}`);
+        const data = await response.json();
+
+        if (response.ok && data.songs && data.songs.length > 0) {
+            playlist = data.songs;
+            renderPlaylist();
+        } else {
+            playlistBody.innerHTML = `
+                <div class="empty-state">
+                    <i class="fas fa-music"></i>
+                    <p>No songs in this playlist yet.</p>
+                    <p style="font-size: 13px; margin-top: 10px;">Paste YouTube link above to add songs!</p>
+                </div>
+            `;
+        }
+    } catch (error) {
+        console.error('Error:', error);
+        playlistBody.innerHTML = '<div class="error">Failed to load playlist</div>';
+    }
 }
 
 async function addSong() {
@@ -94,6 +247,11 @@ async function addSong() {
 
     if (!youtubeUrl) {
         showNotification('Please enter a YouTube URL!', 'error');
+        return;
+    }
+
+    if (!currentPlaylistId) {
+        showNotification('Please select or create a playlist first!', 'error');
         return;
     }
 
@@ -106,7 +264,10 @@ async function addSong() {
         const response = await fetch('/.netlify/functions/add-song', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ youtubeUrl })
+            body: JSON.stringify({
+                youtubeUrl,
+                playlist_id: currentPlaylistId
+            })
         });
 
         const data = await response.json();
@@ -114,7 +275,7 @@ async function addSong() {
         if (response.ok) {
             showNotification('Song added successfully! 🎵', 'success');
             urlInput.value = '';
-            await loadPlaylist();
+            await loadPlaylist(currentPlaylistId);
         } else {
             showNotification(data.error, 'error');
         }
@@ -127,32 +288,8 @@ async function addSong() {
     }
 }
 
-async function loadPlaylist() {
-    playlistBody.innerHTML = '<div class="loading"><i class="fas fa-spinner fa-spin"></i></div>';
-
-    try {
-        const response = await fetch('/.netlify/functions/get-playlist');
-        const data = await response.json();
-
-        if (response.ok && data.songs && data.songs.length > 0) {
-            playlist = data.songs;
-            renderPlaylist();
-        } else {
-            playlistBody.innerHTML = `
-                <div class="empty-state">
-                    <i class="fas fa-music"></i>
-                    <p>No songs yet. Add your first song!</p>
-                </div>
-            `;
-        }
-    } catch (error) {
-        console.error('Error:', error);
-        playlistBody.innerHTML = '<div class="error">Failed to load playlist</div>';
-    }
-}
-
 function renderPlaylist() {
-    if (!playlist.length) return loadPlaylist();
+    if (!playlist.length) return loadPlaylist(currentPlaylistId);
 
     playlistBody.innerHTML = playlist.map((song, index) => `
         <div class="playlist-item ${index === currentSongIndex ? 'playing' : ''}" onclick="playSong(${index})">
@@ -319,40 +456,6 @@ function formatTime(seconds) {
     return `${mins}:${secs.toString().padStart(2, '0')}`;
 }
 
-// Lyrics Functions
-function loadLyrics() {
-    if (currentSongIndex === -1) return;
-
-    const song = playlist[currentSongIndex];
-
-    // Simulated lyrics (in production, fetch from API)
-    const lyrics = [
-        "♪ Instrumental Intro ♪",
-        "Verse 1",
-        "This is where the lyrics would appear",
-        "In real-time synchronization",
-        "",
-        "Chorus",
-        "With the actual song lyrics",
-        "Matching the current time",
-        "",
-        "♪ Bridge ♪",
-        "",
-        "Outro"
-    ];
-
-    lyricsContent.innerHTML = lyrics.map((line, i) => `
-        <div class="lyrics-line ${i === 2 ? 'active' : ''}" data-time="${i * 5}">
-            ${line || '&nbsp;'}
-        </div>
-    `).join('');
-}
-
-function toggleLyrics() {
-    const panel = document.querySelector('.lyrics-panel');
-    panel.style.display = panel.style.display === 'none' ? 'flex' : 'none';
-}
-
 // Track Menu Actions
 function addToQueue() {
     showNotification('Added to queue', 'success');
@@ -364,19 +467,14 @@ function seeAlbum() {
     trackMenu.classList.remove('show');
 }
 
-function showLyrics() {
-    toggleLyrics();
-    trackMenu.classList.remove('show');
-}
-
 function goToArtist() {
     showNotification('Navigating to artist page...', 'info');
     trackMenu.classList.remove('show');
 }
 
 function shareTrack() {
-    if (navigator.share && currentSongIndex !== -1) {
-        const song = playlist[currentSongIndex];
+    if (currentTrackId !== null && navigator.share) {
+        const song = playlist[currentTrackId];
         navigator.share({
             title: song.title,
             text: `Check out "${song.title}" by ${song.artist}`,
@@ -410,7 +508,7 @@ async function deleteSong(id) {
 
         if (response.ok) {
             showNotification('Song removed from playlist', 'success');
-            await loadPlaylist();
+            await loadPlaylist(currentPlaylistId);
         } else {
             showNotification('Failed to delete song', 'error');
         }

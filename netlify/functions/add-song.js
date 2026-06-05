@@ -6,9 +6,8 @@ exports.handler = async (event) => {
     }
 
     try {
-        const { youtubeUrl } = JSON.parse(event.body);
+        const { youtubeUrl, playlist_id } = JSON.parse(event.body);
 
-        // Extract YouTube video ID
         const videoId = extractVideoId(youtubeUrl);
         if (!videoId) {
             return {
@@ -17,30 +16,27 @@ exports.handler = async (event) => {
             };
         }
 
-        // Fetch data from YouTube API
         const youtubeData = await fetchYouTubeData(videoId);
 
-        // Setup Supabase client
         const supabase = createClient(
             process.env.SUPABASE_URL,
             process.env.SUPABASE_KEY
         );
 
-        // Check if song already exists
         const { data: existing } = await supabase
             .from('playlists')
             .select('id')
             .eq('youtube_id', videoId)
+            .eq('playlist_id', playlist_id)
             .single();
 
         if (existing) {
             return {
                 statusCode: 409,
-                body: JSON.stringify({ error: 'Song already exists in playlist' })
+                body: JSON.stringify({ error: 'Song already exists in this playlist' })
             };
         }
 
-        // Insert to database
         const { data, error } = await supabase
             .from('playlists')
             .insert([{
@@ -49,7 +45,8 @@ exports.handler = async (event) => {
                 artist: youtubeData.channelTitle,
                 thumbnail_url: youtubeData.thumbnail,
                 duration: formatDuration(youtubeData.duration),
-                youtube_url: youtubeUrl
+                youtube_url: youtubeUrl,
+                playlist_id: playlist_id
             }])
             .select();
 
