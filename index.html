@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="id">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SoundWave - Music Player</title>
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+
+<body>
+    <div class="app-container">
+        <!-- Sidebar -->
+        <aside class="sidebar">
+            <div class="logo">
+                <i class="fas fa-wave-square"></i>
+                <span>SOUNDWAVE</span>
+            </div>
+            <nav class="nav-menu">
+                <a href="#" class="nav-item active">
+                    <i class="fas fa-home"></i>
+                    <span>Home</span>
+                </a>
+                <a href="#" class="nav-item">
+                    <i class="fas fa-folder"></i>
+                    <span>Collection</span>
+                </a>
+            </nav>
+        </aside>
+
+        <!-- Main Content -->
+        <main class="main-content">
+            <!-- Header -->
+            <header class="header">
+                <div class="header-left">
+                    <div class="nav-arrows">
+                        <button class="arrow-btn"><i class="fas fa-chevron-left"></i></button>
+                        <button class="arrow-btn"><i class="fas fa-chevron-right"></i></button>
+                    </div>
+                </div>
+                <div class="header-right">
+                    <button class="icon-btn"><i class="fas fa-bell"></i></button>
+                    <div class="user-profile">
+                        <img src="https://i.pravatar.cc/150?img=12" alt="User">
+                        <span>Alex R.</span>
+                        <i class="fas fa-chevron-down"></i>
+                    </div>
+                </div>
+            </header>
+
+            <!-- Now Playing Section -->
+            <section class="now-playing">
+                <div class="now-playing-content">
+                    <div class="album-art">
+                        <img id="currentAlbumArt" src="https://via.placeholder.com/300" alt="Album Art">
+                    </div>
+                    <div class="track-info">
+                        <p class="label">Now Playing:</p>
+                        <h1 id="currentTitle">Select a song to play</h1>
+                        <div class="player-controls">
+                            <button class="control-btn" id="prevBtn"><i class="fas fa-step-backward"></i></button>
+                            <button class="control-btn play-btn" id="playBtn"><i class="fas fa-play"></i></button>
+                            <button class="control-btn" id="nextBtn"><i class="fas fa-step-forward"></i></button>
+                            <button class="control-btn" id="volumeBtn"><i class="fas fa-volume-up"></i></button>
+                        </div>
+                        <div class="progress-container">
+                            <span id="currentTime">0:00</span>
+                            <div class="progress-bar" id="progressBarContainer">
+                                <div class="progress" id="progressBar"></div>
+                            </div>
+                            <span id="totalTime">0:00</span>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Add Song Section -->
+            <section class="add-song-section">
+                <div class="input-group">
+                    <input type="text" id="youtubeUrl" placeholder="Paste YouTube link here...">
+                    <button class="add-btn" onclick="addSong()">
+                        <i class="fas fa-plus"></i> Add Song
+                    </button>
+                </div>
+            </section>
+
+            <!-- Playlist Section -->
+            <section class="playlist-section">
+                <h2>My Personal Playlist</h2>
+                <div class="playlist-table">
+                    <div class="table-header">
+                        <div class="col-track">Track</div>
+                        <div class="col-artist">Artist</div>
+                        <div class="col-album">Album</div>
+                        <div class="col-duration">Duration</div>
+                        <div class="col-actions"></div>
+                    </div>
+                    <div id="playlistBody" class="playlist-body">
+                        <!-- Playlist items will be loaded here -->
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- Hidden YouTube Player Container -->
+    <div id="youtube-player" style="display: none;"></div>
+
+    <!-- Load YouTube IFrame API -->
+    <script src="https://www.youtube.com/iframe_api"></script>
+    <script src="script.js"></script>
+</body>
+
+</html>
